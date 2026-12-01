@@ -40,6 +40,11 @@ public class TaskRepository {
 
 	/** 最初のボードを、列とカードごとまとめて取得する。ボードが無ければ空。 */
 	public Optional<Board> findBoard() {
+		return findBoard(null);
+	}
+
+	/** keyword が空でなければ、カード本文に含むカードだけを返す（列は常にすべて返す）。 */
+	public Optional<Board> findBoard(String keyword) {
 		List<Board> boards = jdbc.query(
 				"SELECT id, name, created_at FROM boards ORDER BY id LIMIT 1",
 				(rs, n) -> new Board(rs.getLong("id"), rs.getString("name"),
@@ -49,13 +54,20 @@ public class TaskRepository {
 		}
 		Board board = boards.get(0);
 
-		List<Card> cards = jdbc.query(
-				"""
+		StringBuilder cardSql = new StringBuilder("""
 				SELECT ca.id, ca.column_id, ca.text, ca.position, ca.created_at
 				FROM cards ca JOIN columns co ON co.id = ca.column_id
 				WHERE co.board_id = ?
-				ORDER BY ca.position, ca.id
-				""", CARD_MAPPER, board.id());
+				""");
+		List<Object> cardParams = new ArrayList<>();
+		cardParams.add(board.id());
+		if (keyword != null && !keyword.isBlank()) {
+			// position() を使い、% や _ を含む検索語もそのまま文字として扱う
+			cardSql.append(" AND position(lower(?) in lower(ca.text)) > 0");
+			cardParams.add(keyword.trim());
+		}
+		cardSql.append(" ORDER BY ca.position, ca.id");
+		List<Card> cards = jdbc.query(cardSql.toString(), CARD_MAPPER, cardParams.toArray());
 		Map<Long, List<Card>> cardsByColumn = new LinkedHashMap<>();
 		for (Card card : cards) {
 			cardsByColumn.computeIfAbsent(card.columnId(), k -> new ArrayList<>()).add(card);

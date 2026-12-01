@@ -24,10 +24,10 @@ public class TaskController {
 		this.repository = repository;
 	}
 
-	/** ボード・列・カードをまとめて取得する。 */
+	/** ボード・列・カードをまとめて取得する。?q=Docker で、カードだけをキーワードで絞り込む（列は常に3つ）。 */
 	@GetMapping("/board")
-	public Board board() {
-		return repository.findBoard()
+	public Board board(@RequestParam(required = false) String q) {
+		return repository.findBoard(q)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "ボードがありません"));
 	}
 
