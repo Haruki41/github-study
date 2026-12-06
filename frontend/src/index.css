@@ -127,3 +127,17 @@ body {
   font-size: 14px;
   color: #c9372c;
 }
+
+.card {
+  cursor: grab;
+}
+
+.card.dragging {
+  opacity: 0.4;
+}
+
+.column.drop-target {
+  background: #cfe3f5;
+  outline: 2px dashed #0079bf;
+  outline-offset: -2px;
+}

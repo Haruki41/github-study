@@ -48,6 +48,37 @@ class TaskRepositoryTest {
 	}
 
 	@Test
+	void moveCardGoesToTheEndOfTheTargetColumn() {
+		Board board = repository.findBoard().orElseThrow();
+		Column from = board.columns().get(0);
+		Column to = board.columns().get(1);
+		int maxPosition = to.cards().stream().mapToInt(Card::position).max().orElse(-1);
+		Card card = repository.addCard(from.id(), "移動テスト").orElseThrow();
+
+		Card moved = repository.moveCard(card.id(), to.id()).orElseThrow();
+
+		assertEquals(card.id(), moved.id());
+		assertEquals(to.id(), moved.columnId());
+		assertEquals("移動テスト", moved.text());
+		assertEquals(maxPosition + 1, moved.position());
+		assertEquals(to.id(), repository.findCard(card.id()).orElseThrow().columnId());
+	}
+
+	@Test
+	void moveCardToUnknownColumnKeepsTheCardWhereItIs() {
+		Column column = firstColumn();
+		Card card = repository.addCard(column.id(), "動かさない").orElseThrow();
+
+		assertTrue(repository.moveCard(card.id(), -1L).isEmpty());
+		assertEquals(column.id(), repository.findCard(card.id()).orElseThrow().columnId());
+	}
+
+	@Test
+	void moveUnknownCardReturnsEmpty() {
+		assertTrue(repository.moveCard(-1L, firstColumn().id()).isEmpty());
+	}
+
+	@Test
 	void addCardToUnknownColumnReturnsEmpty() {
 		Optional<Card> added = repository.addCard(-1L, "どこにも入らない");
 

@@ -73,12 +73,42 @@ function AddCardForm({ columnId, onAdded }: { columnId: number; onAdded: () => v
   )
 }
 
-// S-01 タスク管理ボード画面（F-01 ボード表示、F-02 カード追加、F-09 カード検索）。
+// ドラッグ中のカード（どの列から動かしているか）
+type Dragging = { cardId: number; fromColumnId: number }
+
+// S-01 タスク管理ボード画面（F-01 ボード表示、F-02 カード追加、F-03 カード移動、F-09 カード検索）。
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [keyword, setKeyword] = useState('')
-  // カードを追加したら増やして、ボードを取得し直す
+  // カードを追加・移動したら増やして、ボードを取得し直す
   const [reloadCount, setReloadCount] = useState(0)
+  const [dragging, setDragging] = useState<Dragging | null>(null)
+  const [overColumnId, setOverColumnId] = useState<number | null>(null)
+  const [moveError, setMoveError] = useState<string | null>(null)
+
+  function endDrag() {
+    setDragging(null)
+    setOverColumnId(null)
+  }
+
+  // 列にドロップされたら、カードをその列の末尾へ移動する（同じ列なら何もしない）
+  async function handleDrop(columnId: number) {
+    const dropped = dragging
+    endDrag()
+    if (dropped === null || dropped.fromColumnId === columnId) return
+    try {
+      const res = await fetch(`/api/cards/${dropped.cardId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ columnId }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      setMoveError(null)
+    } catch (err: unknown) {
+      setMoveError(`移動できませんでした（${err instanceof Error ? err.message : String(err)}）`)
+    }
+    setReloadCount((n) => n + 1)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -124,14 +154,50 @@ function App() {
       {state.status === 'ok' && isSearching && hasNoResult && (
         <p className="notice">該当するタスクがありません</p>
       )}
+      {moveError && <p className="notice error">{moveError}</p>}
       {state.status === 'ok' && (
         <div className="board">
           {state.board.columns.map((column) => (
-            <section key={column.id} className="column">
+            <section
+              key={column.id}
+              className={
+                dragging !== null &&
+                overColumnId === column.id &&
+                dragging.fromColumnId !== column.id
+                  ? 'column drop-target'
+                  : 'column'
+              }
+              onDragOver={(e) => {
+                if (dragging === null) return
+                e.preventDefault() // これでドロップできる場所になる
+                e.dataTransfer.dropEffect = 'move'
+                setOverColumnId(column.id)
+              }}
+              onDragLeave={(e) => {
+                // 列の中の子要素に移っただけのときは、強調表示を消さない
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setOverColumnId((id) => (id === column.id ? null : id))
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                void handleDrop(column.id)
+              }}
+            >
               <h2>{column.name}</h2>
               <ul className="cards">
                 {column.cards.map((card) => (
-                  <li key={card.id} className="card">
+                  <li
+                    key={card.id}
+                    className={dragging?.cardId === card.id ? 'card dragging' : 'card'}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', String(card.id))
+                      e.dataTransfer.effectAllowed = 'move'
+                      setDragging({ cardId: card.id, fromColumnId: column.id })
+                    }}
+                    onDragEnd={endDrag}
+                  >
                     {card.text}
                   </li>
                 ))}

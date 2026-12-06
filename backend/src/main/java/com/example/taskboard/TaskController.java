@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,8 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.taskboard.TaskModels.Board;
 import com.example.taskboard.TaskModels.Card;
 import com.example.taskboard.TaskModels.CreateCardRequest;
+import com.example.taskboard.TaskModels.MoveCardRequest;
 
-/** タスク管理の API。読み取り（R）と、カードの追加（C）。 */
+/** タスク管理の API。読み取り（R）と、カードの追加（C）・移動（U）。 */
 @RestController
 @RequestMapping("/api")
 public class TaskController {
@@ -55,6 +57,25 @@ public class TaskController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスクの内容を入力してください");
 		}
 		return repository.addCard(request.columnId(), text)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"列が見つかりません: " + request.columnId()));
+	}
+
+	/**
+	 * カードを別の列の末尾へ移動する（F-03）。カードが無ければ 404、columnId が無い・列が無いときは 400。
+	 * 今の列と同じ列を指定したときは、何も変えずにそのカードを返す（並べ替えは F-08）。
+	 */
+	@PatchMapping("/cards/{id}")
+	public Card moveCard(@PathVariable long id, @RequestBody MoveCardRequest request) {
+		Card card = repository.findCard(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません: " + id));
+		if (request.columnId() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId は必須です");
+		}
+		if (card.columnId() == request.columnId()) {
+			return card;
+		}
+		return repository.moveCard(id, request.columnId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
 						"列が見つかりません: " + request.columnId()));
 	}
