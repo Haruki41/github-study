@@ -5,15 +5,19 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.taskboard.TaskModels.Board;
 import com.example.taskboard.TaskModels.Card;
+import com.example.taskboard.TaskModels.CreateCardRequest;
 
-/** 読み取り専用の API（CRUD の R）。 */
+/** タスク管理の API。読み取り（R）と、カードの追加（C）。 */
 @RestController
 @RequestMapping("/api")
 public class TaskController {
@@ -37,6 +41,22 @@ public class TaskController {
 			@RequestParam(required = false) Long columnId,
 			@RequestParam(required = false) String q) {
 		return repository.findCards(columnId, q);
+	}
+
+	/** カードを、指定した列の末尾に追加する（F-02）。本文が空・空白のみ、または列が無いときは 400。 */
+	@PostMapping("/cards")
+	@ResponseStatus(HttpStatus.CREATED)
+	public Card addCard(@RequestBody CreateCardRequest request) {
+		if (request.columnId() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId は必須です");
+		}
+		String text = request.text() == null ? "" : request.text().trim();
+		if (text.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスクの内容を入力してください");
+		}
+		return repository.addCard(request.columnId(), text)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"列が見つかりません: " + request.columnId()));
 	}
 
 	/** カードを1件取得する。無ければ 404。 */
