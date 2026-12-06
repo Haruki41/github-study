@@ -114,6 +114,21 @@ public class TaskRepository {
 				""", CARD_MAPPER, text, columnId).stream().findFirst();
 	}
 
+	/**
+	 * カードを別の列の末尾へ移動し、更新後のカードを返す。カードまたは移動先の列が無ければ空。
+	 * 列の存在確認・末尾の位置の計算・更新を、1つの SQL でまとめて行う。
+	 */
+	public Optional<Card> moveCard(long id, long columnId) {
+		return jdbc.query(
+				"""
+				UPDATE cards SET column_id = co.id,
+				       position = COALESCE((SELECT MAX(ca.position) + 1 FROM cards ca WHERE ca.column_id = co.id), 0)
+				FROM columns co
+				WHERE cards.id = ? AND co.id = ?
+				RETURNING cards.id, cards.column_id, cards.text, cards.position, cards.created_at
+				""", CARD_MAPPER, id, columnId).stream().findFirst();
+	}
+
 	public Optional<Card> findCard(long id) {
 		return jdbc.query(
 				"SELECT id, column_id, text, position, created_at FROM cards WHERE id = ?",
