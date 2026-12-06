@@ -100,6 +100,20 @@ public class TaskRepository {
 		return jdbc.query(sql.toString(), CARD_MAPPER, params.toArray());
 	}
 
+	/**
+	 * 指定した列の末尾にカードを追加し、作成したカードを返す。列が無ければ空。
+	 * 列の存在確認・末尾の位置の計算・追加を、1つの SQL でまとめて行う。
+	 */
+	public Optional<Card> addCard(long columnId, String text) {
+		return jdbc.query(
+				"""
+				INSERT INTO cards (column_id, text, position)
+				SELECT co.id, ?, COALESCE((SELECT MAX(ca.position) + 1 FROM cards ca WHERE ca.column_id = co.id), 0)
+				FROM columns co WHERE co.id = ?
+				RETURNING id, column_id, text, position, created_at
+				""", CARD_MAPPER, text, columnId).stream().findFirst();
+	}
+
 	public Optional<Card> findCard(long id) {
 		return jdbc.query(
 				"SELECT id, column_id, text, position, created_at FROM cards WHERE id = ?",

@@ -12,6 +12,10 @@ public final class TaskModels {
 	public record Card(long id, long columnId, String text, int position, OffsetDateTime createdAt) {
 	}
 
+	/** カード追加（POST /api/cards）のリクエスト本文。 */
+	public record CreateCardRequest(Long columnId, String text) {
+	}
+
 	public record Column(long id, String name, int position, List<Card> cards) {
 	}
 

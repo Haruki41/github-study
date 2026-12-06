@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 
 // API の応答の形（backend の TaskModels と対応）
 type Card = { id: number; text: string }
@@ -13,10 +13,72 @@ type State =
 // 入力が止まってから検索を送るまでの待ち時間（ミリ秒）
 const SEARCH_DELAY_MS = 250
 
-// S-01 タスク管理ボード画面（F-01 ボード表示、F-09 カード検索）。書き込み機能は別 Issue。
+const EMPTY_TEXT_MESSAGE = 'タスクの内容を入力してください'
+
+// ⑤ 入力欄・追加ボタン、⑥ エラー表示（F-02 カード追加）。列ごとに1つ置く。
+function AddCardForm({ columnId, onAdded }: { columnId: number; onAdded: () => void }) {
+  const [text, setText] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (submitting) return
+    // 空欄・空白のみは追加しない
+    if (text.trim() === '') {
+      setError(EMPTY_TEXT_MESSAGE)
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await fetch('/api/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ columnId, text }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      setText('')
+      setError(null)
+      onAdded()
+    } catch (err: unknown) {
+      setError(`追加できませんでした（${err instanceof Error ? err.message : String(err)}）`)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form className="add-form" onSubmit={handleSubmit} noValidate>
+      <input
+        type="text"
+        className={error ? 'add-input invalid' : 'add-input'}
+        placeholder="タスクを入力"
+        aria-label="タスクの内容"
+        aria-invalid={error !== null}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setError(null) // 入力し始めたらエラー表示を消す
+        }}
+      />
+      <button type="submit" className="add-button" disabled={submitting}>
+        追加
+      </button>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+// S-01 タスク管理ボード画面（F-01 ボード表示、F-02 カード追加、F-09 カード検索）。
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [keyword, setKeyword] = useState('')
+  // カードを追加したら増やして、ボードを取得し直す
+  const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -38,7 +100,7 @@ function App() {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [keyword])
+  }, [keyword, reloadCount])
 
   const isSearching = keyword.trim() !== ''
   const hasNoResult =
@@ -74,6 +136,7 @@ function App() {
                   </li>
                 ))}
               </ul>
+              <AddCardForm columnId={column.id} onAdded={() => setReloadCount((n) => n + 1)} />
             </section>
           ))}
         </div>
