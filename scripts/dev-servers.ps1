@@ -36,6 +36,15 @@ if ($Target -ne 'all') { $Servers = @($Servers | Where-Object { $_.Name -eq $Tar
 # 自動では停止しないプロセス名（Docker・WSL 関連）
 $ProtectedNames = '^(com\.docker|docker|Docker Desktop|wslrelay|wslhost|wsl|vpnkit|vmmem|vmwp)'
 
+# 起動・停止の履歴（原因不明の停止を調べるため）。スクリプトを通した起動・停止は、ここに必ず残る。
+# 「起動」の記録しかないのにポートが空いていれば、スクリプトを通さずに止まったことが分かる。
+$HistoryLog = Join-Path $env:TEMP 'taskboard-history.log'
+
+function Write-History([int]$Port, [string]$Message) {
+  $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Port, $Message
+  try { Add-Content -Path $HistoryLog -Value $line -Encoding UTF8 } catch { }   # 記録に失敗しても本来の処理は止めない
+}
+
 function Get-PortOwners([int]$Port) {
   @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
       Select-Object -ExpandProperty OwningProcess -Unique)
@@ -53,6 +62,7 @@ function Stop-PortOwners([int]$Port) {
       throw "ポート $Port は $name（PID $ownerPid）が使用中です。Docker・WSL 関連のため自動では停止しません。ユーザーに確認してください。"
     }
     Write-Host "[停止] ポート $Port を使用中の $name（PID $ownerPid）を停止します"
+    Write-History $Port ("stop {0} pid={1}（スクリプトの -Action {2} による）" -f $name, $ownerPid, $Action)
     & taskkill.exe /PID $ownerPid /T /F | Out-Null
   }
   # 解放されるまで待つ
@@ -81,7 +91,10 @@ function Start-Server($Server) {
 
   $log = Join-Path $env:TEMP ("taskboard-{0}.log" -f $Server.Name)
   $err = Join-Path $env:TEMP ("taskboard-{0}.err" -f $Server.Name)
-  Remove-Item $log, $err -ErrorAction SilentlyContinue
+  # 前回のログは消さず、.prev として残す（止まった原因の手がかりになる）
+  foreach ($f in @($log, $err)) {
+    if (Test-Path $f) { Move-Item -Path $f -Destination "$f.prev" -Force -ErrorAction SilentlyContinue }
+  }
 
   if (Test-Path $NodeDir) { $env:Path = "$NodeDir;$env:Path" }
   if ($Server.Name -eq 'backend') {
@@ -120,11 +133,14 @@ function Start-Server($Server) {
       $res = Invoke-WebRequest $Server.ReadyUrl -UseBasicParsing -TimeoutSec 3
       if ($res.StatusCode -eq 200 -and (Get-PortOwners $Server.Port).Count -gt 0) {
         Write-Host ("[OK] {0} が http://localhost:{1} で起動しました" -f $Server.Name, $Server.Port)
+        $ownerPid = (Get-PortOwners $Server.Port | Select-Object -First 1)
+        Write-History $Server.Port ("start {0} ok pid={1} launcher={2}" -f $Server.Name, $ownerPid, $launcherPid)
         return
       }
     } catch { }
     if (-not (Get-Process -Id $launcherPid -ErrorAction SilentlyContinue)) { break }   # 起動に失敗して終了した
   }
+  Write-History $Server.Port ("start {0} failed（起動できなかった）" -f $Server.Name)
   Write-Host "---- ログ（末尾）----"
   if (Test-Path $log) { Get-Content $log -Tail 20 }
   if (Test-Path $err) { Get-Content $err -Tail 20 }
@@ -132,7 +148,21 @@ function Start-Server($Server) {
 }
 
 switch ($Action) {
-  'status' { foreach ($s in $Servers) { Show-Status $s } }
+  'status' {
+    foreach ($s in $Servers) { Show-Status $s }
+    if (Test-Path $HistoryLog) {
+      $history = @(Get-Content $HistoryLog -Encoding UTF8)
+      Write-Host "---- 起動・停止の履歴（直近 6 件。$HistoryLog）----"
+      $history | Select-Object -Last 6 | ForEach-Object { Write-Host $_ }
+      foreach ($s in $Servers) {
+        if ((Get-PortOwners $s.Port).Count -gt 0) { continue }
+        $last = $history | Where-Object { $_ -match ('\[{0}\]' -f $s.Port) } | Select-Object -Last 1
+        if ($last -and $last -match ' start .* ok ') {
+          Write-Host ("[警告] {0}（ポート {1}）は、最後の記録が『起動』のままなのに停止しています。スクリプトを通さずに止まった可能性があります。前回のログ：{2}\taskboard-{0}.log(.prev)" -f $s.Name, $s.Port, $env:TEMP)
+        }
+      }
+    }
+  }
   'stop'   { foreach ($s in $Servers) { Stop-PortOwners $s.Port; Write-Host ("[停止済み] {0}（ポート {1}）" -f $s.Name, $s.Port) } }
   'start'  { foreach ($s in $Servers) { Start-Server $s } }
 }
