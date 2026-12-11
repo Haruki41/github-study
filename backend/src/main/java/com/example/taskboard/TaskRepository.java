@@ -129,6 +129,11 @@ public class TaskRepository {
 				""", CARD_MAPPER, id, columnId).stream().findFirst();
 	}
 
+	/** カードを削除する。削除できたら true、そのカードが無ければ false。 */
+	public boolean deleteCard(long id) {
+		return jdbc.update("DELETE FROM cards WHERE id = ?", id) > 0;
+	}
+
 	public Optional<Card> findCard(long id) {
 		return jdbc.query(
 				"SELECT id, column_id, text, position, created_at FROM cards WHERE id = ?",

@@ -3,6 +3,7 @@ package com.example.taskboard;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,7 +20,7 @@ import com.example.taskboard.TaskModels.Card;
 import com.example.taskboard.TaskModels.CreateCardRequest;
 import com.example.taskboard.TaskModels.MoveCardRequest;
 
-/** タスク管理の API。読み取り（R）と、カードの追加（C）・移動（U）。 */
+/** タスク管理の API。読み取り（R）と、カードの追加（C）・移動（U）・削除（D）。 */
 @RestController
 @RequestMapping("/api")
 public class TaskController {
@@ -78,6 +79,15 @@ public class TaskController {
 		return repository.moveCard(id, request.columnId())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
 						"列が見つかりません: " + request.columnId()));
+	}
+
+	/** カードを削除する（F-04）。削除できたら 204、カードが無ければ 404。 */
+	@DeleteMapping("/cards/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void deleteCard(@PathVariable long id) {
+		if (!repository.deleteCard(id)) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません: " + id);
+		}
 	}
 
 	/** カードを1件取得する。無ければ 404。 */
