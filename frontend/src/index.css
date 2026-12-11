@@ -141,3 +141,31 @@ body {
   outline: 2px dashed #0079bf;
   outline-offset: -2px;
 }
+
+.card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-text {
+  min-width: 0;
+}
+
+.delete-button {
+  flex: none;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  line-height: 1.4;
+  color: #6b778c;
+  background: transparent;
+  cursor: pointer;
+}
+
+.delete-button:hover {
+  color: #c9372c;
+  background: #ebecf0;
+}

@@ -1,6 +1,7 @@
 package com.example.taskboard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
@@ -76,6 +77,23 @@ class TaskRepositoryTest {
 	@Test
 	void moveUnknownCardReturnsEmpty() {
 		assertTrue(repository.moveCard(-1L, firstColumn().id()).isEmpty());
+	}
+
+	@Test
+	void deleteCardRemovesOnlyThatCard() {
+		Column column = firstColumn();
+		Card keep = repository.addCard(column.id(), "残す").orElseThrow();
+		Card remove = repository.addCard(column.id(), "消す").orElseThrow();
+
+		assertTrue(repository.deleteCard(remove.id()));
+
+		assertTrue(repository.findCard(remove.id()).isEmpty());
+		assertTrue(repository.findCard(keep.id()).isPresent());
+	}
+
+	@Test
+	void deleteUnknownCardReturnsFalse() {
+		assertFalse(repository.deleteCard(-1L));
 	}
 
 	@Test

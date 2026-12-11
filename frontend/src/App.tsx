@@ -84,11 +84,23 @@ function App() {
   const [reloadCount, setReloadCount] = useState(0)
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const [overColumnId, setOverColumnId] = useState<number | null>(null)
-  const [moveError, setMoveError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   function endDrag() {
     setDragging(null)
     setOverColumnId(null)
+  }
+
+  // 「×」が押されたら、確認なしでカードを削除する（F-04）
+  async function handleDelete(cardId: number) {
+    try {
+      const res = await fetch(`/api/cards/${cardId}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      setActionError(null)
+    } catch (err: unknown) {
+      setActionError(`削除できませんでした（${err instanceof Error ? err.message : String(err)}）`)
+    }
+    setReloadCount((n) => n + 1)
   }
 
   // 列にドロップされたら、カードをその列の末尾へ移動する（同じ列なら何もしない）
@@ -103,9 +115,9 @@ function App() {
         body: JSON.stringify({ columnId }),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      setMoveError(null)
+      setActionError(null)
     } catch (err: unknown) {
-      setMoveError(`移動できませんでした（${err instanceof Error ? err.message : String(err)}）`)
+      setActionError(`移動できませんでした（${err instanceof Error ? err.message : String(err)}）`)
     }
     setReloadCount((n) => n + 1)
   }
@@ -154,7 +166,7 @@ function App() {
       {state.status === 'ok' && isSearching && hasNoResult && (
         <p className="notice">該当するタスクがありません</p>
       )}
-      {moveError && <p className="notice error">{moveError}</p>}
+      {actionError && <p className="notice error">{actionError}</p>}
       {state.status === 'ok' && (
         <div className="board">
           {state.board.columns.map((column) => (
@@ -198,7 +210,15 @@ function App() {
                     }}
                     onDragEnd={endDrag}
                   >
-                    {card.text}
+                    <span className="card-text">{card.text}</span>
+                    <button
+                      type="button"
+                      className="delete-button"
+                      aria-label={`カード「${card.text}」を削除`}
+                      onClick={() => void handleDelete(card.id)}
+                    >
+                      ×
+                    </button>
                   </li>
                 ))}
               </ul>
