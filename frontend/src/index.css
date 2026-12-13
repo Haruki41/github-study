@@ -169,3 +169,46 @@ body {
   color: #c9372c;
   background: #ebecf0;
 }
+
+.card.editing {
+  display: block;
+  cursor: auto;
+}
+
+.edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-buttons {
+  display: flex;
+  flex: none;
+}
+
+.edit-button {
+  flex: none;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  line-height: 1.4;
+  color: #6b778c;
+  background: transparent;
+  cursor: pointer;
+}
+
+.edit-button:hover {
+  color: #0079bf;
+  background: #ebecf0;
+}
+
+.cancel-button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: #172b4d;
+  background: #ebecf0;
+  cursor: pointer;
+}

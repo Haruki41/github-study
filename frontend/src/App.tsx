@@ -73,10 +73,84 @@ function AddCardForm({ columnId, onAdded }: { columnId: number; onAdded: () => v
   )
 }
 
+// カードの文言を書き換える入力欄（F-06 カード編集）。Enter か「保存」で保存、Esc か「キャンセル」で取り消す。
+function EditCardForm({
+  card,
+  onSaved,
+  onCancel,
+}: {
+  card: Card
+  onSaved: () => void
+  onCancel: () => void
+}) {
+  const [text, setText] = useState(card.text)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (submitting) return
+    // 空欄・空白のみは保存しない
+    if (text.trim() === '') {
+      setError(EMPTY_TEXT_MESSAGE)
+      return
+    }
+    // 変更がなければ、通信せずに編集を終える
+    if (text.trim() === card.text) {
+      onCancel()
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/cards/${card.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      onSaved()
+    } catch (err: unknown) {
+      setError(`保存できませんでした（${err instanceof Error ? err.message : String(err)}）`)
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form className="edit-form" onSubmit={handleSubmit} noValidate>
+      <input
+        type="text"
+        className={error ? 'add-input invalid' : 'add-input'}
+        aria-label="タスクの内容を編集"
+        aria-invalid={error !== null}
+        autoFocus
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setError(null) // 入力し始めたらエラー表示を消す
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onCancel()
+        }}
+      />
+      <button type="submit" className="add-button" disabled={submitting}>
+        保存
+      </button>
+      <button type="button" className="cancel-button" onClick={onCancel}>
+        キャンセル
+      </button>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
 // ドラッグ中のカード（どの列から動かしているか）
 type Dragging = { cardId: number; fromColumnId: number }
 
-// S-01 タスク管理ボード画面（F-01 ボード表示、F-02 カード追加、F-03 カード移動、F-09 カード検索）。
+// S-01 タスク管理ボード画面（F-01 ボード表示、F-02 カード追加、F-03 カード移動、F-06 カード編集、F-09 カード検索）。
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [keyword, setKeyword] = useState('')
@@ -85,6 +159,8 @@ function App() {
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const [overColumnId, setOverColumnId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  // 編集中のカード（同時に1枚だけ）
+  const [editingId, setEditingId] = useState<number | null>(null)
 
   function endDrag() {
     setDragging(null)
@@ -198,29 +274,56 @@ function App() {
             >
               <h2>{column.name}</h2>
               <ul className="cards">
-                {column.cards.map((card) => (
-                  <li
-                    key={card.id}
-                    className={dragging?.cardId === card.id ? 'card dragging' : 'card'}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', String(card.id))
-                      e.dataTransfer.effectAllowed = 'move'
-                      setDragging({ cardId: card.id, fromColumnId: column.id })
-                    }}
-                    onDragEnd={endDrag}
-                  >
-                    <span className="card-text">{card.text}</span>
-                    <button
-                      type="button"
-                      className="delete-button"
-                      aria-label={`カード「${card.text}」を削除`}
-                      onClick={() => void handleDelete(card.id)}
+                {column.cards.map((card) =>
+                  editingId === card.id ? (
+                    // 編集中のカードは、ドラッグできない（draggable を付けない）
+                    <li key={card.id} className="card editing">
+                      <EditCardForm
+                        card={card}
+                        onSaved={() => {
+                          setEditingId(null)
+                          setActionError(null)
+                          setReloadCount((n) => n + 1)
+                        }}
+                        onCancel={() => setEditingId(null)}
+                      />
+                    </li>
+                  ) : (
+                    <li
+                      key={card.id}
+                      className={dragging?.cardId === card.id ? 'card dragging' : 'card'}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', String(card.id))
+                        e.dataTransfer.effectAllowed = 'move'
+                        setDragging({ cardId: card.id, fromColumnId: column.id })
+                      }}
+                      onDragEnd={endDrag}
                     >
-                      ×
-                    </button>
-                  </li>
-                ))}
+                      <span className="card-text" onDoubleClick={() => setEditingId(card.id)}>
+                        {card.text}
+                      </span>
+                      <span className="card-buttons">
+                        <button
+                          type="button"
+                          className="edit-button"
+                          aria-label={`カード「${card.text}」を編集`}
+                          onClick={() => setEditingId(card.id)}
+                        >
+                          ✎
+                        </button>
+                        <button
+                          type="button"
+                          className="delete-button"
+                          aria-label={`カード「${card.text}」を削除`}
+                          onClick={() => void handleDelete(card.id)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    </li>
+                  ),
+                )}
               </ul>
               <AddCardForm columnId={column.id} onAdded={() => setReloadCount((n) => n + 1)} />
             </section>

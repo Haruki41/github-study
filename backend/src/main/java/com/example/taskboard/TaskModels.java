@@ -16,8 +16,8 @@ public final class TaskModels {
 	public record CreateCardRequest(Long columnId, String text) {
 	}
 
-	/** カード移動（PATCH /api/cards/{id}）のリクエスト本文。移動先の列を指定する。 */
-	public record MoveCardRequest(Long columnId) {
+	/** カード更新（PATCH /api/cards/{id}）のリクエスト本文。送った項目だけを変える。 */
+	public record UpdateCardRequest(Long columnId, String text) {
 	}
 
 	public record Column(long id, String name, int position, List<Card> cards) {

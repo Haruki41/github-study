@@ -129,6 +129,15 @@ public class TaskRepository {
 				""", CARD_MAPPER, id, columnId).stream().findFirst();
 	}
 
+	/** カードの文言を変更し、更新後のカードを返す。カードが無ければ空。 */
+	public Optional<Card> updateText(long id, String text) {
+		return jdbc.query(
+				"""
+				UPDATE cards SET text = ? WHERE id = ?
+				RETURNING id, column_id, text, position, created_at
+				""", CARD_MAPPER, text, id).stream().findFirst();
+	}
+
 	/** カードを削除する。削除できたら true、そのカードが無ければ false。 */
 	public boolean deleteCard(long id) {
 		return jdbc.update("DELETE FROM cards WHERE id = ?", id) > 0;

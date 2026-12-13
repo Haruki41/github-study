@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.taskboard.TaskModels.Board;
 import com.example.taskboard.TaskModels.Card;
 import com.example.taskboard.TaskModels.CreateCardRequest;
-import com.example.taskboard.TaskModels.MoveCardRequest;
+import com.example.taskboard.TaskModels.UpdateCardRequest;
 
 /** タスク管理の API。読み取り（R）と、カードの追加（C）・移動（U）・削除（D）。 */
 @RestController
@@ -63,22 +63,37 @@ public class TaskController {
 	}
 
 	/**
-	 * カードを別の列の末尾へ移動する（F-03）。カードが無ければ 404、columnId が無い・列が無いときは 400。
-	 * 今の列と同じ列を指定したときは、何も変えずにそのカードを返す（並べ替えは F-08）。
+	 * カードを更新する。送った項目だけを変える（columnId と text は、どちらも任意）。
+	 * <ul>
+	 * <li>columnId：別の列の末尾へ移動する（F-03）。今の列と同じなら何もしない（並べ替えは F-08）</li>
+	 * <li>text：カードの文言を変更する（F-06）。前後の空白は除く</li>
+	 * </ul>
+	 * カードが無ければ 404。両方とも無い、text が空・空白のみ、列が無いときは 400（何も変更しない）。
 	 */
 	@PatchMapping("/cards/{id}")
-	public Card moveCard(@PathVariable long id, @RequestBody MoveCardRequest request) {
+	public Card updateCard(@PathVariable long id, @RequestBody UpdateCardRequest request) {
 		Card card = repository.findCard(id)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません: " + id));
-		if (request.columnId() == null) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId は必須です");
+		if (request.columnId() == null && request.text() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId か text のどちらかは必須です");
 		}
-		if (card.columnId() == request.columnId()) {
-			return card;
+		String text = null;
+		if (request.text() != null) {
+			text = request.text().trim();
+			if (text.isEmpty()) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスクの内容を入力してください");
+			}
 		}
-		return repository.moveCard(id, request.columnId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-						"列が見つかりません: " + request.columnId()));
+		// 先に失敗し得る移動を行い、失敗したら何も変更しない
+		if (request.columnId() != null && card.columnId() != request.columnId()) {
+			card = repository.moveCard(id, request.columnId())
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+							"列が見つかりません: " + request.columnId()));
+		}
+		if (text != null) {
+			card = repository.updateText(id, text).orElse(card);
+		}
+		return card;
 	}
 
 	/** カードを削除する（F-04）。削除できたら 204、カードが無ければ 404。 */
