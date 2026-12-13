@@ -89,6 +89,16 @@ function Show-Status($Server) {
 function Start-Server($Server) {
   Stop-PortOwners $Server.Port   # 競合していれば、持ち主を停止して必ず空ける
 
+  # 前回の起動用 cmd が入力待ちなどで残っていると、ログファイルを握ったままになり、起動に失敗する。
+  # ポートの持ち主ではないので、ここで探して終了する。
+  $stale = @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -like ("*taskboard-start-{0}.cmd*" -f $Server.Name) })
+  foreach ($p in $stale) {
+    Write-Host ("[停止] 前回の起動用 cmd（PID {0}）が残っていたので停止します" -f $p.ProcessId)
+    Write-History $Server.Port ("stop leftover launcher cmd pid={0}（残っていた起動用 cmd）" -f $p.ProcessId)
+    & taskkill.exe /PID $p.ProcessId /T /F | Out-Null
+  }
+
   $log = Join-Path $env:TEMP ("taskboard-{0}.log" -f $Server.Name)
   $err = Join-Path $env:TEMP ("taskboard-{0}.err" -f $Server.Name)
   # 前回のログは消さず、.prev として残す（止まった原因の手がかりになる）
@@ -121,8 +131,14 @@ function Start-Server($Server) {
   [IO.File]::WriteAllLines($wrapper, $lines, [Text.Encoding]::Default)
 
   Write-Host ("[起動] {0}（ポート {1}）" -f $Server.Name, $Server.Port)
+  # ウィンドウを隠して起動する（ShowWindow = 0）。
+  # 隠さないと、Windows の「既定のターミナル」が Windows Terminal の場合、サーバーのコンソールが
+  # 見えるウィンドウになり、そこで押された Ctrl+C（コピーの癖を含む）でサーバーが止まる。
+  # 試して使えなかった指定：CREATE_NO_WINDOW（WMI が受け付けない。戻り値 21）、
+  # CREATE_NEW_PROCESS_GROUP（起動直後に「バッチ ジョブを終了しますか」が出て失敗する）。
+  $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
   $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create `
-    -Arguments @{ CommandLine = ('cmd.exe /c "{0}"' -f $wrapper); CurrentDirectory = $Server.Dir }
+    -Arguments @{ CommandLine = ('cmd.exe /c "{0}"' -f $wrapper); CurrentDirectory = $Server.Dir; ProcessStartupInformation = $startup }
   if ($created.ReturnValue -ne 0) { throw ("{0} の起動に失敗しました（WMI コード {1}）" -f $Server.Name, $created.ReturnValue) }
   $launcherPid = $created.ProcessId
 
