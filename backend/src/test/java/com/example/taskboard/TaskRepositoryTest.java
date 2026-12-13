@@ -80,6 +80,25 @@ class TaskRepositoryTest {
 	}
 
 	@Test
+	void updateTextChangesOnlyTheText() {
+		Column column = firstColumn();
+		Card card = repository.addCard(column.id(), "変更前").orElseThrow();
+
+		Card updated = repository.updateText(card.id(), "変更後 <b>x</b> ' % _").orElseThrow();
+
+		assertEquals(card.id(), updated.id());
+		assertEquals("変更後 <b>x</b> ' % _", updated.text());
+		assertEquals(card.columnId(), updated.columnId());
+		assertEquals(card.position(), updated.position());
+		assertEquals("変更後 <b>x</b> ' % _", repository.findCard(card.id()).orElseThrow().text());
+	}
+
+	@Test
+	void updateTextOfUnknownCardReturnsEmpty() {
+		assertTrue(repository.updateText(-1L, "どこにもない").isEmpty());
+	}
+
+	@Test
 	void deleteCardRemovesOnlyThatCard() {
 		Column column = firstColumn();
 		Card keep = repository.addCard(column.id(), "残す").orElseThrow();
