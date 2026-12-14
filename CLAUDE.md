@@ -79,6 +79,7 @@
 - **コードの検査（PR を作る前に、変更した側を必ず実行する）**
   - 画面：`frontend/` で `npm run check`（lint ＋ 型チェック）と `npm run build`。lint は**警告ゼロ**を保つ。
   - バックエンド：`backend/` で `./gradlew check`（テスト ＋ Checkstyle ＋ コンパイラの警告）。Checkstyle の**エラーは直す**。警告（複雑さなどの目安）は、増やさない。**テストには、Docker Desktop が動いている必要がある**（使い捨ての PostgreSQL コンテナを使う。開発用の DB は、止まっていてもよい）。
+  - **CI（GitHub Actions、`.github/workflows/ci.yml`）**：PR を作ると、上の検査が自動で実行される。**PR を作ったら、CI の結果を確認し**（`gh pr checks <PR 番号>`）、不合格なら、原因（`gh run view --log-failed`）を直してから、マージを依頼する。CI が通っていない PR は、マージを依頼しない。
   - lint や Checkstyle の指摘を除外するときは、**理由をコメントで書く**（理由のない除外はしない）。
   - 設定の場所：`frontend/.oxlintrc.json`、`backend/config/checkstyle/checkstyle.xml`。実行方法と内容は [docs/09_品質レビュー.md](docs/09_品質レビュー.md) の「4. 自動チェックの導入」を参照。
   - 品質チェック（検査の実行、コードレビュー、ドキュメントと実装の食い違いの確認）の手順は、スキル `quality-check`（`.claude/skills/quality-check/SKILL.md`）に従う。実装を変えたら、ドキュメントを、実装を正として直す。
