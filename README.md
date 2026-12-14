@@ -89,7 +89,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-servers.ps1 -Act
 | 画面の型チェック | `npm run typecheck` | `frontend/` |
 | 画面の lint ＋ 型チェック | `npm run check` | `frontend/` |
 | バックエンドの静的検査 | `./gradlew checkstyleMain checkstyleTest` | `backend/` |
-| バックエンドの全検査（テスト ＋ Checkstyle ＋ コンパイラの警告） | `./gradlew check` | `backend/` |
+| バックエンドの全検査（テスト ＋ Checkstyle ＋ コンパイラの警告）。テストには Docker Desktop が必要（開発用の DB は、止まっていてもよい） | `./gradlew check` | `backend/` |
 
 ## ドキュメント
 入口は [要件定義書](./要件定義書.md) です。

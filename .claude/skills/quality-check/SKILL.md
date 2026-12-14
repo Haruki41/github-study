@@ -19,8 +19,9 @@ description: コードの品質チェック（自動検査の実行、コード�
 | 画面 | `npm run build`（`frontend/`） | 型チェック ＋ ビルド |
 | バックエンド | `./gradlew check`（`backend/`） | テスト ＋ Checkstyle ＋ コンパイラの警告（`-Xlint:all -Werror`） |
 
-- **DB を先に起動する**（`docker compose up -d --wait`）。バックエンドのテストは、実際の PostgreSQL に接続する。止まっていると、全テストが失敗する（コードの問題ではない）。
-- Docker が使えない、または DB が止まっているときは、Docker Desktop を起動してから実行する。
+- **Docker Desktop が動いている必要がある。** バックエンドのテストは、Testcontainers が起動する、使い捨ての PostgreSQL コンテナ（`postgres:17`）につなぐ。開発用の DB（`taskboard-db`）は、止まっていてもよく、テストは、開発用のデータを増減しない。Docker Desktop が止まっていると、全テストが失敗する（コードの問題ではない）。
+- テストを確実に再実行したいときは、`./gradlew cleanTest check`（Gradle は、入力が同じだと、前回のテスト結果を再利用する）。
+- テストを足すときは、`@Import(TestcontainersConfiguration.class)` と `@Transactional`（終わるとデータが元に戻る）を付ける。API のテストは `TaskControllerTest`（MockMvc）に足す。
 - **合格の基準**：画面の lint は**警告ゼロ**。Checkstyle の**エラーはゼロ**。Checkstyle の警告（複雑さなどの目安）は、**増やさない**。
 - 設定の場所：`frontend/.oxlintrc.json`、`frontend/tsconfig*.json`、`backend/config/checkstyle/checkstyle.xml`、`backend/build.gradle.kts`。
 - Checkstyle のメッセージは、ターミナルで文字化けすることがある。`[ERROR]` と `[WARN]` の行と、ファイル名・行番号・ルール名（`[ルール名]`）を読む。詳しくは `backend/build/reports/checkstyle/main.html`。
