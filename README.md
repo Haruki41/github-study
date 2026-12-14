@@ -1,5 +1,7 @@
 # Trello風タスク管理アプリ
 
+[![CI](https://github.com/Haruki41/github-study/actions/workflows/ci.yml/badge.svg)](https://github.com/Haruki41/github-study/actions/workflows/ci.yml)
+
 タスクをカードとして「未着手」「進行中」「完了」の3列に並べて管理する、個人用の簡易アプリです。
 プログラミング学習（React、Spring Boot、PostgreSQL、Docker、GitHub での開発手順）を兼ねています。
 
@@ -82,6 +84,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-servers.ps1 -Act
 | 画面（初回のみ `npm install`） | `npm run dev` | `frontend/` |
 
 ### 確認・検査
+次の検査は、PR を作ると、GitHub Actions（CI）でも自動で実行されます（`.github/workflows/ci.yml`）。
+
+
 | 内容 | コマンド | 場所 |
 |---|---|---|
 | 画面のビルド | `npm run build` | `frontend/` |
