@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.taskboard.TaskModels.Board;
 import com.example.taskboard.TaskModels.Card;
@@ -127,6 +128,46 @@ public class TaskRepository {
 				WHERE cards.id = ? AND co.id = ?
 				RETURNING cards.id, cards.column_id, cards.text, cards.position, cards.created_at
 				""", CARD_MAPPER, id, columnId).stream().findFirst();
+	}
+
+	/**
+	 * カードを、指定した列の position 番目（0 始まり）に入れ、更新後のカードを返す。
+	 * 同じ列を指定すれば、その列の中での並べ替えになる。カードまたは列が無ければ空。
+	 * position が範囲外のときは、先頭か末尾に丸める。入れた列（と、元の列）の position は、0 から振り直す。
+	 */
+	@Transactional
+	public Optional<Card> placeCard(long id, long columnId, int position) {
+		Optional<Card> current = findCard(id);
+		if (current.isEmpty()) {
+			return Optional.empty();
+		}
+		Integer columnCount = jdbc.queryForObject("SELECT count(*) FROM columns WHERE id = ?", Integer.class, columnId);
+		if (columnCount == null || columnCount == 0) {
+			return Optional.empty();
+		}
+		long fromColumnId = current.get().columnId();
+
+		// 入れる列の、動かすカード以外の並び順に、動かすカードを差し込む
+		List<Long> ids = new ArrayList<>(jdbc.queryForList(
+				"SELECT id FROM cards WHERE column_id = ? AND id <> ? ORDER BY position, id", Long.class, columnId, id));
+		ids.add(Math.max(0, Math.min(position, ids.size())), id);
+
+		jdbc.update("UPDATE cards SET column_id = ? WHERE id = ?", columnId, id);
+		renumber(ids);
+		if (fromColumnId != columnId) {
+			renumber(jdbc.queryForList(
+					"SELECT id FROM cards WHERE column_id = ? ORDER BY position, id", Long.class, fromColumnId));
+		}
+		return findCard(id);
+	}
+
+	/** ids の並び順どおりに、position を 0 から振り直す。 */
+	private void renumber(List<Long> ids) {
+		List<Object[]> params = new ArrayList<>();
+		for (int i = 0; i < ids.size(); i++) {
+			params.add(new Object[] { i, ids.get(i) });
+		}
+		jdbc.batchUpdate("UPDATE cards SET position = ? WHERE id = ?", params);
 	}
 
 	/** カードの文言を変更し、更新後のカードを返す。カードが無ければ空。 */

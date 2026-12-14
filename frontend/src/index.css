@@ -212,3 +212,11 @@ body {
   background: #ebecf0;
   cursor: pointer;
 }
+
+.card.drop-before {
+  box-shadow: 0 -3px 0 0 #0079bf, 0 1px 0 rgba(9, 30, 66, 0.25);
+}
+
+.card.drop-after {
+  box-shadow: 0 3px 0 0 #0079bf, 0 1px 0 rgba(9, 30, 66, 0.25);
+}

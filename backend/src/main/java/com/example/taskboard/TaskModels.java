@@ -17,7 +17,7 @@ public final class TaskModels {
 	}
 
 	/** カード更新（PATCH /api/cards/{id}）のリクエスト本文。送った項目だけを変える。 */
-	public record UpdateCardRequest(Long columnId, String text) {
+	public record UpdateCardRequest(Long columnId, String text, Integer position) {
 	}
 
 	public record Column(long id, String name, int position, List<Card> cards) {
