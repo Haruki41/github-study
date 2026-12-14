@@ -11,14 +11,16 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.taskboard.TaskModels.Board;
 import com.example.taskboard.TaskModels.Card;
 import com.example.taskboard.TaskModels.Column;
 
-/** DB（PostgreSQL）に接続して試す。@Transactional により、テストが終わるとデータは元に戻る。 */
+/** テスト用の DB（PostgreSQL のコンテナ）に接続して試す。@Transactional により、テストが終わるとデータは元に戻る。 */
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 @Transactional
 class TaskRepositoryTest {
 

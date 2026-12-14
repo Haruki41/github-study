@@ -23,11 +23,23 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-jdbc")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+	testImplementation("org.springframework.boot:spring-boot-starter-jdbc-test")
+	// テスト用の DB を、使い捨ての PostgreSQL コンテナ（Docker）にする。開発用の DB（localhost:5432）には、つながない
+	testImplementation("org.springframework.boot:spring-boot-testcontainers")
+	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// テストの JVM の文字コードを UTF-8 に固定する（日本語の文言を扱うため。環境の既定に左右されないようにする）
+	jvmArgs("-Dfile.encoding=UTF-8")
+}
+
+// ソースコードの文字コードを UTF-8 に固定する（日本語の文字列・コメントがあるため）
+tasks.withType<JavaCompile>().configureEach {
+	options.encoding = "UTF-8"
 }
 
 // 静的検査（Checkstyle）。設定は config/checkstyle/checkstyle.xml。
