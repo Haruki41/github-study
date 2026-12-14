@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 // API の応答の形（backend の TaskModels と対応）
 type Card = { id: number; text: string }
@@ -86,6 +86,12 @@ function EditCardForm({
   const [text, setText] = useState(card.text)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // 編集を始めた（この部品が表示された）ときだけ、入力欄にフォーカスする
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -122,7 +128,7 @@ function EditCardForm({
         className={error ? 'add-input invalid' : 'add-input'}
         aria-label="タスクの内容を編集"
         aria-invalid={error !== null}
-        autoFocus
+        ref={inputRef}
         value={text}
         onChange={(e) => {
           setText(e.target.value)
@@ -236,6 +242,8 @@ function App() {
       window.clearTimeout(timer)
       controller.abort()
     }
+    // reloadCount は、effect の中では読まないが、「取得し直して」という合図として、意図的に入れている。
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 取得し直しの合図（品質レビュー M3 で、作りを見直す予定）
   }, [keyword, reloadCount])
 
   const hasNoResult =
@@ -314,6 +322,8 @@ function App() {
                       />
                     </li>
                   ) : (
+                    // ドラッグ＆ドロップはマウス操作が前提で、キーボードでは動かせない（品質レビュー M5。PC のブラウザ前提）
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 同上
                     <li
                       key={card.id}
                       className={[

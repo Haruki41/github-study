@@ -1,0 +1,88 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+  バックエンド（Java）の静的検査の設定。`./gradlew checkstyleMain checkstyleTest`（または `./gradlew check`）で実行する。
+
+  方針：
+  - 書式（インデント、行の長さなど）の細かい好みは検査しない。バグや読みにくさにつながるものを検査する。
+  - バグにつながるもの（未使用の import、空の catch、== での文字列比較など）は、エラー（ビルドが失敗する）。
+  - 大きさ・複雑さの目安は、警告（ビルドは失敗しないが、一覧に出る）。直す候補の目印にする。
+-->
+<module name="Checker">
+  <property name="charset" value="UTF-8"/>
+  <property name="severity" value="error"/>
+
+  <module name="NewlineAtEndOfFile"/>
+  <module name="FileTabCharacter">
+    <!-- このプロジェクトは、Spring Initializr の既定に合わせて、インデントにタブを使う。タブは許可する -->
+    <property name="eachLine" value="false"/>
+    <property name="severity" value="ignore"/>
+  </module>
+
+  <!-- 警告：ファイルが長すぎる -->
+  <module name="FileLength">
+    <property name="max" value="400"/>
+    <property name="severity" value="warning"/>
+  </module>
+
+  <module name="TreeWalker">
+    <!-- import -->
+    <module name="AvoidStarImport"/>
+    <module name="UnusedImports"/>
+    <module name="RedundantImport"/>
+    <module name="IllegalImport"/>
+
+    <!-- 命名 -->
+    <module name="PackageName"/>
+    <module name="TypeName"/>
+    <module name="MethodName"/>
+    <module name="MemberName"/>
+    <module name="ParameterName"/>
+    <module name="LocalVariableName"/>
+    <module name="LocalFinalVariableName"/>
+    <module name="StaticVariableName"/>
+    <module name="ConstantName"/>
+
+    <!-- バグにつながる書き方 -->
+    <module name="EmptyBlock">
+      <property name="option" value="text"/>
+    </module>
+    <module name="EmptyCatchBlock"/>
+    <module name="NeedBraces"/>
+    <module name="EqualsHashCode"/>
+    <module name="FallThrough"/>
+    <module name="InnerAssignment"/>
+    <module name="MissingSwitchDefault"/>
+    <module name="StringLiteralEquality"/>
+    <module name="SimplifyBooleanExpression"/>
+    <module name="SimplifyBooleanReturn"/>
+    <module name="MultipleVariableDeclarations"/>
+    <module name="UpperEll"/>
+    <module name="ArrayTypeStyle"/>
+    <module name="ModifierOrder"/>
+    <module name="RedundantModifier"/>
+    <!-- HideUtilityClassConstructor は使わない：main だけを持つ Spring Boot のアプリケーションクラスが、誤検知される -->
+
+
+    <!-- 警告：大きさ・複雑さの目安（直す候補の目印） -->
+    <module name="CyclomaticComplexity">
+      <property name="max" value="10"/>
+      <property name="severity" value="warning"/>
+    </module>
+    <module name="MethodLength">
+      <property name="max" value="50"/>
+      <property name="severity" value="warning"/>
+    </module>
+    <module name="ParameterNumber">
+      <property name="max" value="6"/>
+      <property name="severity" value="warning"/>
+    </module>
+    <module name="NestedIfDepth">
+      <property name="max" value="3"/>
+      <property name="severity" value="warning"/>
+    </module>
+  </module>
+</module>
