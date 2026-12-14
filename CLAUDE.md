@@ -76,6 +76,12 @@
 - DB は Docker の PostgreSQL（`docker compose up -d`、`github-study` フォルダで実行）。
 - バックエンドは `backend/` で `./gradlew bootRun`（Spring Boot、Java 17。8080 番）。
 - サーバーの起動・停止は「7. 開発サーバーのポート」のスクリプトを使う。
-- フロントエンドは `frontend/`（Vite + React + TypeScript）。`npm install` のあと `npm run dev`（5173 番）。`/api` は Vite のプロキシでバックエンド（8080）へ転送される。`npm run build` と `npm run lint` で確認できる。
+- **コードの検査（PR を作る前に、変更した側を必ず実行する）**
+  - 画面：`frontend/` で `npm run check`（lint ＋ 型チェック）と `npm run build`。lint は**警告ゼロ**を保つ。
+  - バックエンド：`backend/` で `./gradlew check`（テスト ＋ Checkstyle ＋ コンパイラの警告）。Checkstyle の**エラーは直す**。警告（複雑さなどの目安）は、増やさない。
+  - lint や Checkstyle の指摘を除外するときは、**理由をコメントで書く**（理由のない除外はしない）。
+  - 設定の場所：`frontend/.oxlintrc.json`、`backend/config/checkstyle/checkstyle.xml`。実行方法と内容は [docs/09_品質レビュー.md](docs/09_品質レビュー.md) の「4. 自動チェックの導入」を参照。
+  - 品質チェック（検査の実行、コードレビュー、ドキュメントと実装の食い違いの確認）の手順は、スキル `quality-check`（`.claude/skills/quality-check/SKILL.md`）に従う。実装を変えたら、ドキュメントを、実装を正として直す。
+- フロントエンドは `frontend/`（Vite + React + TypeScript）。`npm install` のあと `npm run dev`（5173 番）。`/api` は Vite のプロキシでバックエンド（8080）へ転送される。`npm run build` と `npm run check` で確認できる。
 - 画面の確認は、DB → API → 画面の順に起動し、`http://localhost:5173` を開く。動作の自動確認には、ヘッドレス Edge（`msedge.exe --headless=new --dump-dom <URL>`）が使える。
 - `docker` / `gh` / `node` が PATH にない場合は、`C:\Program Files\Docker\Docker\resources\bin\docker.exe`、`C:\Program Files\GitHub CLI\gh.exe`、`C:\Program Files\nodejs\node.exe`（`npm.cmd` も同じフォルダ）を直接指定する。
