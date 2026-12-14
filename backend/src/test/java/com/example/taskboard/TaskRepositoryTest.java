@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -77,6 +79,94 @@ class TaskRepositoryTest {
 	@Test
 	void moveUnknownCardReturnsEmpty() {
 		assertTrue(repository.moveCard(-1L, firstColumn().id()).isEmpty());
+	}
+
+	/** 列のカードを、表示順（position、id）に取り出す。 */
+	private List<Card> cardsOf(long columnId) {
+		return repository.findBoard().orElseThrow().columns().stream()
+				.filter(c -> c.id() == columnId).findFirst().orElseThrow().cards();
+	}
+
+	private List<Long> idsOf(long columnId) {
+		return cardsOf(columnId).stream().map(Card::id).toList();
+	}
+
+	/** position が 0, 1, 2, ... と連続していること。 */
+	private void assertConsecutive(long columnId) {
+		List<Card> cards = cardsOf(columnId);
+		for (int i = 0; i < cards.size(); i++) {
+			assertEquals(i, cards.get(i).position());
+		}
+	}
+
+	@Test
+	void placeCardReordersWithinTheSameColumn() {
+		Column column = firstColumn();
+		repository.addCard(column.id(), "並べ替え1");
+		repository.addCard(column.id(), "並べ替え2");
+		List<Long> before = idsOf(column.id());
+		long first = before.get(0);
+
+		// 先頭のカードを、末尾へ（範囲外の値は末尾に丸める）
+		repository.placeCard(first, column.id(), 999).orElseThrow();
+
+		List<Long> expected = new ArrayList<>(before.subList(1, before.size()));
+		expected.add(first);
+		assertEquals(expected, idsOf(column.id()));
+		assertConsecutive(column.id());
+
+		// 末尾のカードを、先頭へ
+		repository.placeCard(first, column.id(), 0).orElseThrow();
+		assertEquals(before, idsOf(column.id()));
+		assertConsecutive(column.id());
+	}
+
+	@Test
+	void placeCardIntoAnotherColumnAtTheGivenPosition() {
+		Board board = repository.findBoard().orElseThrow();
+		Column from = board.columns().get(0);
+		Column to = board.columns().get(1);
+		Card moving = repository.addCard(from.id(), "差し込み").orElseThrow();
+		List<Long> toBefore = idsOf(to.id());
+		int middle = Math.min(1, toBefore.size());
+
+		Card placed = repository.placeCard(moving.id(), to.id(), middle).orElseThrow();
+
+		assertEquals(to.id(), placed.columnId());
+		assertEquals(middle, placed.position());
+		List<Long> expected = new ArrayList<>(toBefore);
+		expected.add(middle, moving.id());
+		assertEquals(expected, idsOf(to.id()));
+		assertTrue(!idsOf(from.id()).contains(moving.id()));
+		assertConsecutive(to.id());
+		assertConsecutive(from.id());
+	}
+
+	@Test
+	void placeCardAtFrontOfAnotherColumn() {
+		Board board = repository.findBoard().orElseThrow();
+		Column from = board.columns().get(0);
+		Column to = board.columns().get(2);
+		Card moving = repository.addCard(from.id(), "先頭へ").orElseThrow();
+		List<Long> toBefore = idsOf(to.id());
+
+		repository.placeCard(moving.id(), to.id(), 0).orElseThrow();
+
+		List<Long> expected = new ArrayList<>(toBefore);
+		expected.add(0, moving.id());
+		assertEquals(expected, idsOf(to.id()));
+		assertConsecutive(to.id());
+	}
+
+	@Test
+	void placeCardToUnknownColumnOrOfUnknownCardReturnsEmpty() {
+		Column column = firstColumn();
+		Card card = repository.addCard(column.id(), "動かさない2").orElseThrow();
+		List<Long> before = idsOf(column.id());
+
+		assertTrue(repository.placeCard(card.id(), -1L, 0).isEmpty());
+		assertTrue(repository.placeCard(-1L, column.id(), 0).isEmpty());
+		assertEquals(before, idsOf(column.id()));
 	}
 
 	@Test

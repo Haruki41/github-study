@@ -158,13 +158,18 @@ function App() {
   const [reloadCount, setReloadCount] = useState(0)
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const [overColumnId, setOverColumnId] = useState<number | null>(null)
+  // ドロップ先の列の中で、何番目に入れるか（0 始まり。検索中は決めない）
+  const [overIndex, setOverIndex] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   // 編集中のカード（同時に1枚だけ）
   const [editingId, setEditingId] = useState<number | null>(null)
+  // 検索中は、見えていないカードがあるため、位置を指定した挿入・並べ替えはしない（列の末尾への移動だけ）
+  const isSearching = keyword.trim() !== ''
 
   function endDrag() {
     setDragging(null)
     setOverColumnId(null)
+    setOverIndex(null)
   }
 
   // 「×」が押されたら、確認なしでカードを削除する（F-04）
@@ -179,16 +184,29 @@ function App() {
     setReloadCount((n) => n + 1)
   }
 
-  // 列にドロップされたら、カードをその列の末尾へ移動する（同じ列なら何もしない）
-  async function handleDrop(columnId: number) {
+  // 列にドロップされたら、カードをその列の、ドロップした位置へ入れる（F-03、F-08）。
+  // 同じ列なら並べ替え。位置が変わらないときは、何もしない。
+  // 検索中は位置を決めないので、別の列なら末尾へ移動し、同じ列なら何もしない。
+  async function handleDrop(column: Column) {
     const dropped = dragging
+    const index = overColumnId === column.id ? overIndex : null
     endDrag()
-    if (dropped === null || dropped.fromColumnId === columnId) return
+    if (dropped === null) return
+    const body: { columnId: number; position?: number } = { columnId: column.id }
+    if (index !== null && !isSearching) {
+      const fromIndex = column.cards.findIndex((c) => c.id === dropped.cardId) // 別の列からなら -1
+      // サーバーの position は「動かすカードを除いた列」での番号なので、同じ列で下へ動かすときは 1 つ減らす
+      const position = fromIndex !== -1 && fromIndex < index ? index - 1 : index
+      if (position === fromIndex) return // 同じ場所
+      body.position = position
+    } else if (dropped.fromColumnId === column.id) {
+      return
+    }
     try {
       const res = await fetch(`/api/cards/${dropped.cardId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ columnId }),
+        body: JSON.stringify(body),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       setActionError(null)
@@ -220,7 +238,6 @@ function App() {
     }
   }, [keyword, reloadCount])
 
-  const isSearching = keyword.trim() !== ''
   const hasNoResult =
     state.status === 'ok' && state.board.columns.every((column) => column.cards.length === 0)
 
@@ -260,21 +277,29 @@ function App() {
                 e.preventDefault() // これでドロップできる場所になる
                 e.dataTransfer.dropEffect = 'move'
                 setOverColumnId(column.id)
+                // マウスより上にあるカード（中央より上のもの）の数が、入れる位置になる
+                const cards = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('li.card'))
+                const index = cards.filter((el) => {
+                  const rect = el.getBoundingClientRect()
+                  return rect.top + rect.height / 2 < e.clientY
+                }).length
+                setOverIndex(isSearching ? null : index)
               }}
               onDragLeave={(e) => {
                 // 列の中の子要素に移っただけのときは、強調表示を消さない
                 if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
                   setOverColumnId((id) => (id === column.id ? null : id))
+                  setOverIndex(null)
                 }
               }}
               onDrop={(e) => {
                 e.preventDefault()
-                void handleDrop(column.id)
+                void handleDrop(column)
               }}
             >
               <h2>{column.name}</h2>
               <ul className="cards">
-                {column.cards.map((card) =>
+                {column.cards.map((card, cardIndex) =>
                   editingId === card.id ? (
                     // 編集中のカードは、ドラッグできない（draggable を付けない）
                     <li key={card.id} className="card editing">
@@ -291,7 +316,22 @@ function App() {
                   ) : (
                     <li
                       key={card.id}
-                      className={dragging?.cardId === card.id ? 'card dragging' : 'card'}
+                      className={[
+                        'card',
+                        dragging?.cardId === card.id ? 'dragging' : '',
+                        // 入れる位置を、カードの上（または、末尾なら最後のカードの下）の線で示す
+                        dragging !== null && overColumnId === column.id && overIndex === cardIndex
+                          ? 'drop-before'
+                          : '',
+                        dragging !== null &&
+                        overColumnId === column.id &&
+                        overIndex === column.cards.length &&
+                        cardIndex === column.cards.length - 1
+                          ? 'drop-after'
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       draggable
                       onDragStart={(e) => {
                         e.dataTransfer.setData('text/plain', String(card.id))

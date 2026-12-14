@@ -63,19 +63,24 @@ public class TaskController {
 	}
 
 	/**
-	 * カードを更新する。送った項目だけを変える（columnId と text は、どちらも任意）。
+	 * カードを更新する。送った項目だけを変える（columnId、text、position は、いずれも任意）。
 	 * <ul>
-	 * <li>columnId：別の列の末尾へ移動する（F-03）。今の列と同じなら何もしない（並べ替えは F-08）</li>
+	 * <li>columnId：別の列の末尾へ移動する（F-03）。今の列と同じなら何もしない</li>
+	 * <li>position：移動先の列の何番目（0 始まり）に入れるか（F-08）。columnId を省略すると、今の列の中で並べ替える。
+	 * 列のカード数より大きい値は、末尾として扱う。列の順番は、0 から振り直す</li>
 	 * <li>text：カードの文言を変更する（F-06）。前後の空白は除く</li>
 	 * </ul>
-	 * カードが無ければ 404。両方とも無い、text が空・空白のみ、列が無いときは 400（何も変更しない）。
+	 * カードが無ければ 404。3 つとも無い、position が負、text が空・空白のみ、列が無いときは 400（何も変更しない）。
 	 */
 	@PatchMapping("/cards/{id}")
 	public Card updateCard(@PathVariable long id, @RequestBody UpdateCardRequest request) {
 		Card card = repository.findCard(id)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません: " + id));
-		if (request.columnId() == null && request.text() == null) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId か text のどちらかは必須です");
+		if (request.columnId() == null && request.text() == null && request.position() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId、text、position のどれかは必須です");
+		}
+		if (request.position() != null && request.position() < 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "position は 0 以上にしてください");
 		}
 		String text = null;
 		if (request.text() != null) {
@@ -84,11 +89,16 @@ public class TaskController {
 				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスクの内容を入力してください");
 			}
 		}
-		// 先に失敗し得る移動を行い、失敗したら何も変更しない
-		if (request.columnId() != null && card.columnId() != request.columnId()) {
-			card = repository.moveCard(id, request.columnId())
+		// 先に失敗し得る移動・並べ替えを行い、失敗したら何も変更しない
+		long targetColumnId = request.columnId() != null ? request.columnId() : card.columnId();
+		if (request.position() != null) {
+			card = repository.placeCard(id, targetColumnId, request.position())
 					.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-							"列が見つかりません: " + request.columnId()));
+							"列が見つかりません: " + targetColumnId));
+		} else if (card.columnId() != targetColumnId) {
+			card = repository.moveCard(id, targetColumnId)
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+							"列が見つかりません: " + targetColumnId));
 		}
 		if (text != null) {
 			card = repository.updateText(id, text).orElse(card);
