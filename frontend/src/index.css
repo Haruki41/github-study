@@ -170,6 +170,25 @@ body {
   background: #ebecf0;
 }
 
+/* 「×」は、カードにマウスを乗せたとき（またはキーボードでフォーカスしたとき）だけ見せる。
+   場所は空けたまま透明にするので、表示が切り替わっても、レイアウトはずれない。 */
+.delete-button {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.card:hover .delete-button,
+.card:focus-within .delete-button {
+  opacity: 1;
+}
+
+/* ホバーのない環境（タッチ操作など）では、常に見せる */
+@media (hover: none) {
+  .delete-button {
+    opacity: 1;
+  }
+}
+
 .card.editing {
   display: block;
   cursor: auto;
