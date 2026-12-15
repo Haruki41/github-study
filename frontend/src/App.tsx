@@ -15,6 +15,18 @@ const SEARCH_DELAY_MS = 250
 
 const EMPTY_TEXT_MESSAGE = 'タスクの内容を入力してください'
 
+// カードの文言の最大の長さ（文字数）。サーバー（TaskModels.MAX_TEXT_LENGTH）と DB の制約と、そろえる
+const MAX_TEXT_LENGTH = 200
+
+// 文字数が上限に達したことを知らせる（入力欄の maxLength で、それ以上は入力できず、貼り付けも切られるため、気づけるようにする）
+function LimitNotice({ length }: { length: number }) {
+  if (length < MAX_TEXT_LENGTH) return null
+  return (
+    // <output> は、読み上げソフトに、結果の更新として伝わる（role="status" と同じ意味）
+    <output className="field-hint">制限の {MAX_TEXT_LENGTH} 文字に達しました</output>
+  )
+}
+
 // ⑤ 入力欄・追加ボタン、⑥ エラー表示（F-02 カード追加）。列ごとに1つ置く。
 function AddCardForm({ columnId, onAdded }: { columnId: number; onAdded: () => void }) {
   const [text, setText] = useState('')
@@ -54,6 +66,7 @@ function AddCardForm({ columnId, onAdded }: { columnId: number; onAdded: () => v
         className={error ? 'add-input invalid' : 'add-input'}
         placeholder="タスクを入力"
         aria-label="タスクの内容"
+        maxLength={MAX_TEXT_LENGTH}
         aria-invalid={error !== null}
         value={text}
         onChange={(e) => {
@@ -64,6 +77,7 @@ function AddCardForm({ columnId, onAdded }: { columnId: number; onAdded: () => v
       <button type="submit" className="add-button" disabled={submitting}>
         追加
       </button>
+      <LimitNotice length={text.length} />
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -127,6 +141,7 @@ function EditCardForm({
         type="text"
         className={error ? 'add-input invalid' : 'add-input'}
         aria-label="タスクの内容を編集"
+        maxLength={MAX_TEXT_LENGTH}
         aria-invalid={error !== null}
         ref={inputRef}
         value={text}
@@ -144,6 +159,7 @@ function EditCardForm({
       <button type="button" className="cancel-button" onClick={onCancel}>
         キャンセル
       </button>
+      <LimitNotice length={text.length} />
       {error && (
         <p className="field-error" role="alert">
           {error}
