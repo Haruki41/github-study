@@ -20,6 +20,8 @@ import com.example.taskboard.TaskModels.Card;
 import com.example.taskboard.TaskModels.CreateCardRequest;
 import com.example.taskboard.TaskModels.UpdateCardRequest;
 
+import jakarta.validation.Valid;
+
 /** タスク管理の API。読み取り（R）と、カードの追加（C）・移動（U）・削除（D）。 */
 @RestController
 @RequestMapping("/api")
@@ -46,18 +48,15 @@ public class TaskController {
 		return repository.findCards(columnId, q);
 	}
 
-	/** カードを、指定した列の末尾に追加する（F-02）。本文が空・空白のみ、または列が無いときは 400。 */
+	/**
+	 * カードを、指定した列の末尾に追加する（F-02）。
+	 * 入力の検証（columnId が必須、text が空・空白のみでない・200 文字以内）は、@Valid が行い、失敗したら 400。
+	 * 列が無いときも 400。
+	 */
 	@PostMapping("/cards")
 	@ResponseStatus(HttpStatus.CREATED)
-	public Card addCard(@RequestBody CreateCardRequest request) {
-		if (request.columnId() == null) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId は必須です");
-		}
-		String text = request.text() == null ? "" : request.text().trim();
-		if (text.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスクの内容を入力してください");
-		}
-		return repository.addCard(request.columnId(), text)
+	public Card addCard(@Valid @RequestBody CreateCardRequest request) {
+		return repository.addCard(request.columnId(), request.text().strip())
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
 						"列が見つかりません: " + request.columnId()));
 	}
@@ -70,25 +69,17 @@ public class TaskController {
 	 * 列のカード数より大きい値は、末尾として扱う。列の順番は、0 から振り直す</li>
 	 * <li>text：カードの文言を変更する（F-06）。前後の空白は除く</li>
 	 * </ul>
-	 * カードが無ければ 404。3 つとも無い、position が負、text が空・空白のみ、列が無いときは 400（何も変更しない）。
+	 * 入力の検証（position が負でない、text が空・空白のみでない・200 文字以内）は、@Valid が行い、失敗したら 400。
+	 * カードが無ければ 404。3 つとも無い、列が無いときは 400（何も変更しない）。
 	 */
 	@PatchMapping("/cards/{id}")
-	public Card updateCard(@PathVariable long id, @RequestBody UpdateCardRequest request) {
+	public Card updateCard(@PathVariable long id, @Valid @RequestBody UpdateCardRequest request) {
 		Card card = repository.findCard(id)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません: " + id));
 		if (request.columnId() == null && request.text() == null && request.position() == null) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "columnId、text、position のどれかは必須です");
 		}
-		if (request.position() != null && request.position() < 0) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "position は 0 以上にしてください");
-		}
-		String text = null;
-		if (request.text() != null) {
-			text = request.text().trim();
-			if (text.isEmpty()) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスクの内容を入力してください");
-			}
-		}
+		String text = request.text() == null ? null : request.text().strip();
 		// 先に失敗し得る移動・並べ替えを行い、失敗したら何も変更しない
 		long targetColumnId = request.columnId() != null ? request.columnId() : card.columnId();
 		if (request.position() != null) {

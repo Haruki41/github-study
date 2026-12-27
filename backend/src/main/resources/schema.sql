@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS cards (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- カードの文言は、1〜200 文字（前後の空白は、アプリが除いてから保存する）。
+-- アプリを通さない書き込みも防ぐ。何度実行しても安全なように、いったん外して付け直す（既存のカードも検査される）。
+ALTER TABLE cards DROP CONSTRAINT IF EXISTS cards_text_length;
+ALTER TABLE cards ADD CONSTRAINT cards_text_length CHECK (char_length(text) BETWEEN 1 AND 200);
+
 CREATE INDEX IF NOT EXISTS idx_columns_board_id ON columns(board_id);
 CREATE INDEX IF NOT EXISTS idx_cards_column_id  ON cards(column_id);
 

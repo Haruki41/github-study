@@ -171,6 +171,42 @@ class TaskControllerTest {
 		assertEquals(List.of(), textsOf(todo));
 	}
 
+	@Test
+	void postAcceptsExactly200CharactersAndRejects201() throws Exception {
+		long todo = columnIds().get(0);
+		String max = "あ".repeat(TaskModels.MAX_TEXT_LENGTH);
+
+		send(post("/api/cards"), "{\"columnId\":" + todo + ",\"text\":\"" + max + "\"}")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.text").value(max));
+		send(post("/api/cards"), "{\"columnId\":" + todo + ",\"text\":\"" + max + "あ\"}")
+				.andExpect(status().isBadRequest());
+		assertEquals(List.of(max), textsOf(todo));
+	}
+
+	@Test
+	void postTreatsFullWidthSpacesAsBlankAndStripsThemAtTheEnds() throws Exception {
+		long todo = columnIds().get(0);
+
+		send(post("/api/cards"), "{\"columnId\":" + todo + ",\"text\":\"　　\"}")
+				.andExpect(status().isBadRequest());
+		send(post("/api/cards"), "{\"columnId\":" + todo + ",\"text\":\"　前後　\"}")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.text").value("前後"));
+	}
+
+	@Test
+	void validationErrorsAreReturnedAsProblemDetailWithTheReason() throws Exception {
+		send(post("/api/cards"), "{\"columnId\":" + columnIds().get(0) + ",\"text\":\"   \"}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.title").value("入力が正しくありません"))
+				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("タスクの内容を入力してください")));
+		mvc.perform(get("/api/cards/-1"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404));
+	}
+
 	// ---- PATCH /api/cards/{id} ----
 
 	@Test
@@ -262,6 +298,26 @@ class TaskControllerTest {
 		send(patch("/api/cards/" + id), "{\"columnId\":-1,\"text\":\"反映されない\"}").andExpect(status().isBadRequest());
 		send(patch("/api/cards/" + id), "{\"columnId\":-1,\"position\":0}").andExpect(status().isBadRequest());
 		send(patch("/api/cards/" + id), "これはJSONではない").andExpect(status().isBadRequest());
+		assertEquals(List.of("守る"), textsOf(todo));
+	}
+
+	@Test
+	void patchAcceptsExactly200CharactersAndRejects201() throws Exception {
+		long todo = columnIds().get(0);
+		long id = addCard(todo, "変更前");
+		String max = "い".repeat(TaskModels.MAX_TEXT_LENGTH);
+
+		send(patch("/api/cards/" + id), "{\"text\":\"" + max + "\"}").andExpect(status().isOk());
+		send(patch("/api/cards/" + id), "{\"text\":\"" + max + "い\"}").andExpect(status().isBadRequest());
+		assertEquals(List.of(max), textsOf(todo));
+	}
+
+	@Test
+	void patchRejectsTextOfOnlyFullWidthSpaces() throws Exception {
+		long todo = columnIds().get(0);
+		long id = addCard(todo, "守る");
+
+		send(patch("/api/cards/" + id), "{\"text\":\"　\"}").andExpect(status().isBadRequest());
 		assertEquals(List.of("守る"), textsOf(todo));
 	}
 

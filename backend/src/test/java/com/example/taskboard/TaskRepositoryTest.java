@@ -2,6 +2,7 @@ package com.example.taskboard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.taskboard.TaskModels.Board;
@@ -205,6 +207,15 @@ class TaskRepositoryTest {
 	@Test
 	void deleteUnknownCardReturnsFalse() {
 		assertFalse(repository.deleteCard(-1L));
+	}
+
+	@Test
+	void databaseRejectsTextLongerThanTheLimitEvenIfTheAppDoesNotCheck() {
+		Column column = firstColumn();
+		String tooLong = "あ".repeat(TaskModels.MAX_TEXT_LENGTH + 1);
+
+		// アプリの検証（@Valid）を通さずに、リポジトリへ直接渡しても、DB の CHECK 制約が防ぐ
+		assertThrows(DataIntegrityViolationException.class, () -> repository.addCard(column.id(), tooLong));
 	}
 
 	@Test

@@ -21,8 +21,11 @@ repositories {
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springframework.boot:spring-boot-starter-jdbc")
+	// 入力の検証（Bean Validation：@Valid、@NotBlank、@Size など）
+	implementation("org.springframework.boot:spring-boot-starter-validation")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-jdbc-test")
 	// テスト用の DB を、使い捨ての PostgreSQL コンテナ（Docker）にする。開発用の DB（localhost:5432）には、つながない
 	testImplementation("org.springframework.boot:spring-boot-testcontainers")

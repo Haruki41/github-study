@@ -239,3 +239,11 @@ body {
 .card.drop-after {
   box-shadow: 0 3px 0 0 #0079bf, 0 1px 0 rgba(9, 30, 66, 0.25);
 }
+
+/* 入力の上限に達したときの知らせ。エラー（赤）ではなく、注意（橙）の色にする */
+.field-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: #974f0c;
+}
